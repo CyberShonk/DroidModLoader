@@ -53,6 +53,11 @@ import com.shonkware.droidmodloader.engine.deploy.DeploymentEvidenceState
 import com.shonkware.droidmodloader.engine.deploy.LegacyDeploymentEvidenceSnapshot
 import com.shonkware.droidmodloader.engine.deploy.LegacyProfileEvidence
 import com.shonkware.droidmodloader.engine.deploy.LegacyProfileEvidenceScope
+import com.shonkware.droidmodloader.engine.deploy.DestinationVerificationLimits
+import com.shonkware.droidmodloader.engine.deploy.LegacyDestinationReport
+import com.shonkware.droidmodloader.engine.deploy.LegacyDestinationVerification
+import com.shonkware.droidmodloader.engine.deploy.journal.TargetDestinationIdentity
+import com.shonkware.droidmodloader.engine.install.InstallCancellationSignal
 
 internal class DeploymentService(
     private val appFilesDir: File,
@@ -68,6 +73,30 @@ internal class DeploymentService(
     }
 ) {
     companion object {
+        // Shared with strict discovery so it cannot accept a different legacy locator scheme.
+        internal fun hashManifestKey(value: String): String = MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }.take(16)
+
+        internal fun buildTargetScopedFileNameForIdentity(
+            prefix: String, identity: DeploymentTargetIdentity, extension: String = "json"
+        ): String = "${prefix}_${identity.gameId}_${identity.mode}_${hashManifestKey(identity.stableKey())}.$extension"
+
+        /** Staged explicit inspection only. No active factory/startup call or target write.
+         * Call off the UI thread under existing session admission with captured context. */
+        internal fun verifyLegacyDestination(
+            filesDirectory: File,
+            externalDirectory: File,
+            destination: TargetDestinationIdentity,
+            protectedDirectories: List<File> = emptyList(),
+            signal: InstallCancellationSignal = InstallCancellationSignal.NONE,
+            limits: DestinationVerificationLimits = DestinationVerificationLimits(),
+            operations: CriticalMetadataFileOperations = SystemCriticalMetadataFileOperations,
+            contextStillCurrent: () -> Boolean
+        ): LegacyDestinationReport =
+            LegacyDestinationVerification(
+                filesDirectory, externalDirectory, destination, protectedDirectories, signal, limits, operations, contextStillCurrent
+            ).inspect()
+
         /** Staged metadata-only snapshot. Caller supplies every participant; no discovery,
          * target scan, ownership adoption, directory preparation or persistence occurs. */
         internal fun captureLegacyEvidence(
@@ -708,26 +737,6 @@ internal class DeploymentService(
         ) {
             "Deployment target identity changed while the operation was being prepared. No files were written."
         }
-    }
-
-
-    private fun hashManifestKey(value: String): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest(value.toByteArray(Charsets.UTF_8))
-
-        return digest
-            .joinToString("") { "%02x".format(it) }
-            .take(16)
-    }
-
-
-    private fun buildTargetScopedFileNameForIdentity(
-        prefix: String,
-        identity: DeploymentTargetIdentity,
-        extension: String = "json"
-    ): String {
-        val hash = hashManifestKey(identity.stableKey())
-        return "${prefix}_${identity.gameId}_${identity.mode}_$hash.$extension"
     }
 
 

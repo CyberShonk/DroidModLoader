@@ -6,6 +6,8 @@ This file records release changes visible to users and known limitations.
 
 ### Added
 
+- refactor: Prepare checks of retained deployment history, current game files and original backups, keeping uncertain evidence separate from recorded history. Existing startup and deployment controls are unchanged.
+
 - refactor: Prepare shared deployment records for each game folder and guarded metadata saves. Existing deployment controls and game files are unchanged.
 
 - refactor: Prepare checks that inspect existing deployment records without changing files, distinguishing missing or damaged evidence and unsafe backup locations. Active deployment behavior is unchanged.
