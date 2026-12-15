@@ -161,6 +161,15 @@ android {
     }
 }
 
+// Some unit tests assert on non-ASCII file names (case/Unicode collision detection in
+// deployment verification and Overwrite storage). Pin a UTF-8 locale for test workers so
+// the JVM encodes file names as UTF-8 regardless of the host default: under a POSIX/C
+// locale it would otherwise write e.g. "café.ini" as "caf?.ini" and those checks fail
+// even though CI (UTF-8) passes.
+tasks.withType<Test>().configureEach {
+    environment("LC_ALL", "C.UTF-8")
+}
+
 // Provider-backed Git reads are tracked by Gradle's configuration cache. The diff
 // digest also invalidates provenance when a dirty file changes again.
 val sourceCommit = providers.exec {
